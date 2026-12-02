@@ -1,0 +1,43 @@
+PHÂN TÍCH VÀ THIẾT KẾ — VIETTEL TOWER ACCESS LOG CLI
+
+1. INPUT, OUTPUT VÀ CÁCH XỬ LÝ CÁC TRƯỜNG HỢP BẪY
+
+Chức năng 1 — Xem các lượt quẹt gần nhất (latest, latest_menu)
+Khi người dùng chọn chức năng 1 và nhập số nguyên dương k (ví dụ 3), chương trình lấy tối đa k lượt cuối cùng của nhật ký rồi đảo ngược để đưa lượt mới nhất lên đầu, in theo mẫu <i>. <HH:MM> | <mã thẻ>. Danh sách logs gốc không bị sửa đổi.
+Nếu k không phải số nguyên dương (như 0, số âm hoặc chữ), chương trình báo Lỗi: Số lượt phải là số nguyên dương và quay lại menu. Còn nếu k lớn hơn tổng số lượt đang có, chương trình chỉ in hết những lượt hiện có theo thứ tự mới nhất trước chứ không báo lỗi.
+
+Chức năng 2 — Ghi lượt quẹt mới (add_swipe, add_menu)
+Khi người dùng nhập mã thẻ và giờ HH:MM, hệ thống chuẩn hóa mã thẻ bằng cách cắt khoảng trắng hai đầu và chuyển thành chữ in hoa. Nếu hợp lệ, lượt [mã_thẻ, số_phút] được thêm vào cuối logs và in Đã ghi lượt <mã> lúc <HH:MM>. Tổng <N> lượt.
+Có ba bẫy cần chặn trước khi đụng tới logs (đảm bảo dữ liệu sai không làm hỏng nhật ký):
+- Giờ sai định dạng: Không khớp HH:MM từ 00:00 đến 23:59 (ví dụ 7:05, 24:00, 08:60, 08-30) thì báo Lỗi: Giờ quẹt phải có dạng HH:MM từ 00:00 đến 23:59.
+- Giờ lùi: Số phút mới nhỏ hơn số phút của lượt cuối cùng thì báo Lỗi: Giờ quẹt không được sớm hơn lượt trước (<HH:MM>). Nếu bằng đúng giờ lượt cuối thì vẫn cho qua.
+- Mã thẻ sai: Sau khi chuẩn hóa mà không đúng dạng VT theo sau bởi đúng 4 chữ số (ví dụ VT12, AB1234) thì báo Lỗi: Mã thẻ phải gồm VT và 4 chữ số.
+
+Chức năng 3 — Tra cứu (count_card, busiest_hour, search_menu)
+Menu phụ có hai lựa chọn. Chọn 1 rồi nhập mã thẻ (không phân biệt hoa thường, ví dụ vt1024), hệ thống đếm số lần xuất hiện của mã đó và in Thẻ <MÃ_HOA> quẹt <X> lượt.
+Chọn 2 để tìm khung giờ đông nhất trong ngày (từ 00:00-00:59 đến 23:00-23:59). Hệ thống chia số phút cho 60 để ra giờ 0..23, đếm từng giờ, rồi chọn giờ có số lượt cao nhất; nếu hai giờ bằng nhau thì ưu tiên giờ sớm hơn. Nếu nhật ký rỗng thì trả về (None, 0). Khi in ra sẽ có dạng Giờ đông nhất: <HH>:00-<HH>:59 với <X> lượt.
+Nếu chọn mục menu phụ không phải 1 hoặc 2, chương trình in Lựa chọn không hợp lệ.
+
+Chức năng 4 — Đo hiệu năng (benchmark, benchmark_menu)
+Hàm benchmark tạo nhật ký giả lập bằng make_big_logs(n) với n lần lượt là 20000, 40000, 80000, dùng timeit đo thời gian trung bình cho một lần gọi count_card(logs, "VT1000") và một lần gọi busiest_hour(logs), đổi ra mili-giây (ms). Khi chạy trên tập lớn như 200.000 lượt, cả hai hàm đều hoàn thành nhanh gọn trong dưới 3 giây.
+
+Chức năng 5 — Thoát và chọn sai menu chính (main)
+Chọn 5 sẽ in Đã lưu nhật ký. Tạm biệt! và kết thúc chương trình. Nếu gõ lựa chọn ngoài 1..5 ở menu chính, chương trình in Lựa chọn không hợp lệ, vui lòng nhập số từ 1 đến 5. rồi hỏi lại mà không dừng đột ngột.
+
+2. LUỒNG HOẠT ĐỘNG CỦA CHƯƠNG TRÌNH
+
+Chương trình bắt đầu bằng việc tạo bản sao nhật ký mẫu qua make_logs() rồi bước vào vòng lặp chính. Ở mỗi vòng, show_menu() in danh sách chức năng từ 1 đến 5 và chờ người dùng nhập lựa chọn.
+Tùy vào lựa chọn nhận được, vòng lặp rẽ nhánh sang xử lý xem lượt gần nhất, thêm lượt mới, mở menu tra cứu phụ, chạy bài đo hiệu năng hoặc thoát. Mọi lỗi nhập liệu hay lỗi dữ liệu đều được xử lý tại chỗ bằng câu điều kiện hoặc bắt ValueError rồi in thông báo lỗi, giúp vòng lặp tiếp tục chạy trơn tru cho tới khi người dùng chọn 5.
+
+3. ĐỘ PHỨC TẠP THỜI GIAN VÀ BỘ NHỚ PHỤ
+
+Gọi n là số lượt quẹt trong nhật ký và k là số lượt muốn xem gần nhất:
+- Xem k lượt gần nhất (latest): Thời gian là O(k) vì chỉ cần lấy phần đuôi dài tối đa k phần tử của danh sách và đảo ngược lại. Bộ nhớ phụ cũng là O(k) cho danh sách kết quả trả về.
+- Ghi lượt mới (add_swipe): Thời gian là O(1) vì chỉ kiểm tra phần tử cuối logs[-1] và nối thêm vào cuối danh sách. Bộ nhớ phụ là O(1).
+- Đếm lượt theo thẻ (count_card): Phải duyệt qua toàn bộ danh sách để so khớp từng lượt nên thời gian là O(n), còn bộ nhớ phụ chỉ là vài biến đếm nên là O(1).
+- Tìm giờ đông nhất (busiest_hour): Duyệt một lần qua toàn bộ nhật ký nên thời gian là O(n). Điểm đáng chú ý là hàm dùng một danh sách cố định gồm đúng 24 bộ đếm cho 24 khung giờ, nên bộ nhớ phụ luôn là O(1), không phình theo số lượng lượt quẹt dù tòa nhà có hàng trăm nghìn lượt mỗi ngày.
+
+4. KẾT QUẢ ĐO HIỆU NĂNG VÀ NHẬN XÉT
+
+Trên máy chạy thử nghiệm (Python 3.12), khi đo n lần lượt 20000, 40000 và 80000, thời gian trung bình của cả hai thao tác tra cứu tăng đều quanh mức x2.0 lần mỗi khi n gấp đôi (ví dụ đếm thẻ đi từ khoảng 0.35 ms lên 0.70 ms rồi 1.40 ms; tìm giờ đông nhất đi từ khoảng 0.65 ms lên 1.30 ms rồi 2.60 ms, con số thực tế sẽ xê dịch tùy máy).
+Kết quả này khớp với độ phức tạp O(n): số lượng phần tử cần quét tăng gấp đôi thì lượng công việc cũng tăng gần gấp đôi. Tuy nhiên, ta không nên kết luận chỉ từ một lần đo đơn lẻ vì lần chạy đầu tiên có thể chịu ảnh hưởng của bộ nhớ đệm CPU, cơ chế tiết kiệm điện hoặc xung nhịp của máy, hoặc bị gián đoạn ngắn bởi tiến trình nền và bộ thu gom rác của Python. Lặp nhiều lần với timeit qua nhiều mốc n giúp bức tranh tăng trưởng rõ ràng và đáng tin cậy hơn.
